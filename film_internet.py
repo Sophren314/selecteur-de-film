@@ -362,18 +362,18 @@ elif vue == "⚔️ Duel Ciné":
         # --- CARTE FILM B ---
         with col_b:
             with sl.container(border=True):
-              info_b = df[df["films"] == film_b].iloc[0]
-              afficher_fiche_cinema(film_b, info_b["Genre"])
-                sl.markdown(f"<p style='text-align:center; opacity:0.85;'>🎭 {g_b}</p>", unsafe_allow_html=True)
-                sl.write("")
-                if sl.button("❌ Éliminer ce film", key="elim_b", use_container_width=True):
-                    sl.session_state.duel_b = sl.session_state.duel_pool.pop() if sl.session_state.duel_pool else None
-                    sl.rerun()
-                if sl.button("🍿 Choisir directement", key="pick_b", type="primary", use_container_width=True):
-                    sl.session_state.duel_a = film_b
-                    sl.session_state.duel_b = None
-                    sl.session_state.duel_pool = []
-                    sl.rerun()
+                  info_b = df[df["films"] == film_b].iloc[0]
+                  afficher_fiche_cinema(film_b, info_b["Genre"])
+                  sl.markdown(f"<p style='text-align:center; opacity:0.85;'>🎭 {g_b}</p>", unsafe_allow_html=True)
+                  sl.write("")
+                  if sl.button("❌ Éliminer ce film", key="elim_b", use_container_width=True):
+                      sl.session_state.duel_b = sl.session_state.duel_pool.pop() if sl.session_state.duel_pool else None
+                      sl.rerun()
+                  if sl.button("🍿 Choisir directement", key="pick_b", type="primary", use_container_width=True):
+                      sl.session_state.duel_a = film_b
+                      sl.session_state.duel_b = None
+                      sl.session_state.duel_pool = []
+                      sl.rerun()
 
 elif vue == "📋 Catalogue & Genres":
     col_s, col_f = sl.columns([3, 1.5])
