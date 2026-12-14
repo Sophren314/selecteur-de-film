@@ -48,6 +48,66 @@ sl.markdown("""
 
 client = gs.service_account_from_dict(dict(sl.secrets["gcp_service_account"]))
 feuille = client.open("liste de film").sheet1
+import requests
+
+@sl.cache_data(ttl=86400)
+def infos_tmdb(titre_film):
+    api_key = sl.secrets.get("tmdb_api_key", "")
+    if not api_key:
+        return None
+    try:
+        # 1. Recherche du film par titre
+        url_search = "https://themoviedb.org"
+        params = {"api_key": api_key, "query": titre_film, "language": "fr-FR"}
+        res = requests.get(url_search, params=params, timeout=4).json()
+        resultats = res.get("results", [])
+        if not resultats:
+            return None
+
+        film_id = resultats[0]["id"]
+
+        # 2. Récupération des détails complets (dont la durée exacte)
+        url_details = f"https://themoviedb.org{film_id}"
+        details = requests.get(url_details, params={"api_key": api_key, "language": "fr-FR"}, timeout=4).json()
+
+        poster_path = details.get("poster_path")
+        affiche = f"https://tmdb.org{poster_path}" if poster_path else None
+        annee = details.get("release_date", "")[:4]
+        note = round(details.get("vote_average", 0), 1)
+        synopsis = details.get("overview", "Aucun synopsis disponible en français.")
+
+        duree_min = details.get("runtime", 0)
+        duree_txt = f"{duree_min // 60}h {duree_min % 60:02d}m" if duree_min > 0 else ""
+
+        return {
+            "affiche": affiche,
+            "annee": annee,
+            "note": note,
+            "duree": duree_txt,
+            "synopsis": synopsis
+        }
+    except Exception:
+        return None
+
+def afficher_fiche_cinema(titre_film, genre_csv, badge_titre=""):
+    tmdb = infos_tmdb(titre_film)
+    genre_affiche = genre_csv if genre_csv.strip() else "Genre non renseigné"
+
+    if badge_titre:
+        sl.markdown(f"<p style='color:#D4AF37; font-weight:bold; margin-bottom:4px;'>{badge_titre}</p>", unsafe_allow_html=True)
+
+    if tmdb and tmdb["affiche"]:
+        c_img, c_txt = sl.columns([1, 2.2])
+        with c_img:
+            sl.image(tmdb["affiche"], use_container_width=True)
+        with c_txt:
+            sl.markdown(f"### 🎬 {titre_film}")
+            meta = [x for x in [tmdb["annee"], tmdb["duree"], f"⭐ {tmdb['note']}/10" if tmdb["note"] > 0 else ""] if x]
+            sl.caption(f"🎭 {genre_affiche}  |  {' • '.join(meta)}")
+            sl.write(tmdb["synopsis"])
+    else:
+        sl.markdown(f"### 🎬 {titre_film}")
+        sl.caption(f"🎭 *{genre_affiche}*")
 
 def charger_films():
     donnees = feuille.get_all_records()
@@ -145,14 +205,9 @@ if vue == "🎲 Soirée Ciné":
             infos_film = df[df["films"] == film_actuel].iloc[0]
             genre_affiche = infos_film["Genre"] if infos_film["Genre"].strip() else "Genre non renseigné"
 
-            st_html = f"""
-            <div style="text-align:center; padding: 20px; background: rgba(255, 75, 75, 0.15); border-radius: 14px; border: 1px solid #FF4B4B; margin: 15px 0;">
-                <p style="margin:0; font-size: 15px; opacity: 0.85;">Sélection pour <b>{sl.session_state.utilisateur}</b></p>
-                <h1 style="margin: 8px 0; font-size: 36px;">🍿 {film_actuel}</h1>
-                <p style="margin:0; font-size: 16px;">🎭 <i>{genre_affiche}</i></p>
-            </div>
-            """
-            sl.markdown(st_html, unsafe_allow_html=True)
+                        sl.write("")
+            afficher_fiche_cinema(film_actuel, infos_film["Genre"], badge_titre=f"Sélection pour {sl.session_state.utilisateur}")
+            sl.write("")
 
             b1, b2, b3 = sl.columns([2, 2, 1])
             with b1:
@@ -260,13 +315,9 @@ elif vue == "⚔️ Duel Ciné":
     elif film_a and not film_b:
         infos_v = df[df["films"] == film_a].iloc[0]
         genre_v = infos_v["Genre"] if infos_v["Genre"].strip() else "Genre non renseigné"
-        sl.markdown(f"""
-        <div style="text-align:center; padding: 28px; background: rgba(212, 175, 55, 0.16); border-radius: 16px; border: 2px solid #D4AF37; margin: 15px 0;">
-            <p style="margin:0; font-size: 16px; color: #D4AF37;">🏆 GRAND VAINQUEUR DU DUEL</p>
-            <h1 style="margin: 10px 0; font-size: 40px;">🍿 {film_a}</h1>
-            <p style="margin:0; font-size: 16px;">🎭 <i>{genre_v}</i></p>
-        </div>
-        """, unsafe_allow_html=True)
+              with sl.container(border=True):
+          afficher_fiche_cinema(film_a, infos_v["Genre"], badge_titre="🏆 GRAND VAINQUEUR DU DUEL")
+
 
         if sl.button("✅ On le regarde ! (Marquer vu)", type="primary", use_container_width=True, key="win_btn"):
             if qui_duel == "👦 Killian":
@@ -289,9 +340,8 @@ elif vue == "⚔️ Duel Ciné":
         # --- CARTE FILM A ---
         with col_a:
             with sl.container(border=True):
-                info_a = df[df["films"] == film_a].iloc[0]
-                g_a = info_a["Genre"] if info_a["Genre"].strip() else "Genre non renseigné"
-                sl.markdown(f"<h2 style='text-align:center;'>🎬 {film_a}</h2>", unsafe_allow_html=True)
+                              info_a = df[df["films"] == film_a].iloc[0]
+              afficher_fiche_cinema(film_a, info_a["Genre"])
                 sl.markdown(f"<p style='text-align:center; opacity:0.85;'>🎭 {g_a}</p>", unsafe_allow_html=True)
                 sl.write("")
                 if sl.button("❌ Éliminer ce film", key="elim_a", use_container_width=True):
@@ -312,9 +362,8 @@ elif vue == "⚔️ Duel Ciné":
         # --- CARTE FILM B ---
         with col_b:
             with sl.container(border=True):
-                info_b = df[df["films"] == film_b].iloc[0]
-                g_b = info_b["Genre"] if info_b["Genre"].strip() else "Genre non renseigné"
-                sl.markdown(f"<h2 style='text-align:center;'>🎬 {film_b}</h2>", unsafe_allow_html=True)
+              info_b = df[df["films"] == film_b].iloc[0]
+              afficher_fiche_cinema(film_b, info_b["Genre"])
                 sl.markdown(f"<p style='text-align:center; opacity:0.85;'>🎭 {g_b}</p>", unsafe_allow_html=True)
                 sl.write("")
                 if sl.button("❌ Éliminer ce film", key="elim_b", use_container_width=True):
