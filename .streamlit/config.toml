@@ -1,7 +1,7 @@
 [theme]
 base = "dark"
-primaryColor = "#D4AF37"             # Or doux / Champagne pour les boutons et cases cochées
-backgroundColor = "#141619"          # Gris anthracite profond
-secondaryBackgroundColor = "#1E2126" # Gris charbon pour les cartes et champs
-textColor = "#E2E8F0"                # Blanc cassé doux
+primaryColor = "#D4AF37"             # Doré pour les boutons principaux et cases cochées
+backgroundColor = "#0E1A17"          # Vert forêt très profond en fond
+secondaryBackgroundColor = "#2B141A" # Bordeaux sombre pour les cartes et champs
+textColor = "#F3EFEA"                # Blanc crème doux
 font = "sans serif"
