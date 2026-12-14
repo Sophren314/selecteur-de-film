@@ -340,8 +340,8 @@ elif vue == "⚔️ Duel Ciné":
         # --- CARTE FILM A ---
         with col_a:
             with sl.container(border=True):
-                              info_a = df[df["films"] == film_a].iloc[0]
-              afficher_fiche_cinema(film_a, info_a["Genre"])
+                info_a = df[df["films"] == film_a].iloc[0]
+                afficher_fiche_cinema(film_a, info_a["Genre"])
                 sl.markdown(f"<p style='text-align:center; opacity:0.85;'>🎭 {g_a}</p>", unsafe_allow_html=True)
                 sl.write("")
                 if sl.button("❌ Éliminer ce film", key="elim_a", use_container_width=True):
