@@ -1,171 +1,310 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-"""
-Created on Sat May  2 16:04:11 2026
-
-@author: killianboutal
-"""
-
 import random as rd
 import pandas as pd
 import gspread as gs
 import streamlit as sl
-from gspread_dataframe import set_with_dataframe
 import plotly.express as px
 
-if 'film_choisi' not in sl.session_state:
-    sl.session_state.film_choisi = ''
-if 'film_en_attente' not in sl.session_state:
-    sl.session_state.film_en_attente = False
-if 'utilisateur' not in sl.session_state:
-    sl.session_state.utilisateur = ''
+sl.set_page_config(page_title="Sélecteur de Film 🎬", page_icon="🎬", layout="wide")
 
 sl.markdown("""
-    <style>
+<style>
     .stApp {
-        background-image: url("https://raw.githubusercontent.com/Sophren314/selecteur-de-film/main/IMG_0144.jpeg");
+        background-image: linear-gradient(rgba(10, 10, 15, 0.72), rgba(10, 10, 15, 0.82)),
+                          url("https://githubusercontent.com");
         background-size: cover;
         background-position: center;
+        background-attachment: fixed;
+        color: #FFFFFF;
+    }
+    div[data-testid="stVerticalBlockBorderWrapper"] {
+        background-color: rgba(22, 24, 32, 0.88) !important;
+        backdrop-filter: blur(8px);
+        border-radius: 16px !important;
+        border: 1px solid rgba(255, 255, 255, 0.12) !important;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4) !important;
     }
     .stButton > button {
-        background-color: #F0FFFF;
-        opacity: 0.8;
-        color: black;
-        border-radius: 20px;
-        border: none;
-        transition: all 0.3s ease;
+        border-radius: 20px !important;
+        font-weight: 600 !important;
+        transition: all 0.25s ease !important;
     }
     .stButton > button:hover {
-        transform: scale(1.1);
-        box-shadow: 0px 0px 15px #FF4B4B;
+        transform: scale(1.03);
+        box-shadow: 0px 0px 15px rgba(255, 75, 75, 0.6) !important;
     }
-    </style>
+    div[role="radiogroup"] > label {
+        background-color: rgba(255, 255, 255, 0.1) !important;
+        padding: 8px 18px !important;
+        border-radius: 20px !important;
+        margin-right: 8px !important;
+    }
+</style>
 """, unsafe_allow_html=True)
 
-credentials = sl.secrets["gcp_service_account"]
-client = gs.service_account_from_dict(credentials)
-sheet = client.open('liste de film')
-feuille = sheet.sheet1
+client = gs.service_account_from_dict(dict(sl.secrets["gcp_service_account"]))
+feuille = client.open("liste de film").sheet1
 
-reponse1 = 'ajoute des films nullos'
-reponse2 = 'le film a regarder est: '
-reponse3 = 'pense a ajouter des films nigaud'
-reponse4 = 'vous avez tout regarder ensemble !!'
+def charger_films():
+    donnees = feuille.get_all_records()
+    df = pd.DataFrame(donnees)
+    if df.empty:
+        return pd.DataFrame(columns=["films", "Angela", "Killian", "Genre"])
+    df["films"] = df["films"].astype(str)
+    df["Angela"] = df["Angela"].astype(str).str.strip().str.upper()
+    df["Killian"] = df["Killian"].astype(str).str.strip().str.upper()
+    df["Genre"] = df["Genre"].fillna("").astype(str)
+    return df
 
-film = pd.DataFrame(feuille.get_all_records())
-films = film['films']
-killian = film['Killian']
-angela = film['Angela']
+def sauvegarder_films(df):
+    feuille.clear()
+    feuille.update([df.columns.values.tolist()] + df.values.tolist())
+    sl.toast("✅ Liste mise à jour sur Google Drive !", icon="🎬")
 
-sl.title('Sélecteur de film 🎬')
+df = charger_films()
 
-if sl.session_state.film_en_attente == False:
-    col1, col2, col3 = sl.columns(3)
-    with col1:
-        if sl.button('Killian', use_container_width=True):
-            mask = killian == 'O'
-            film_filtre = films[mask]
-            if len(film_filtre) == 0:
-                sl.write(reponse4)
-            else:
-                sl.session_state.film_choisi = rd.choice(film_filtre.tolist())
-                sl.session_state.utilisateur = 'Killian'
-                sl.session_state.film_en_attente = True
+if "film_choisi" not in sl.session_state:
+    sl.session_state.film_choisi = ""
+if "film_en_attente" not in sl.session_state:
+    sl.session_state.film_en_attente = False
+if "utilisateur" not in sl.session_state:
+    sl.session_state.utilisateur = ""
+
+sl.title("🎬 Sélecteur de Film — Killian & Angela")
+vue = sl.radio(
+    "Navigation",
+    ["🎲 Soirée Ciné", "📋 Catalogue & Genres", "➕ Ajouter un film", "📊 Statistiques"],
+    horizontal=True,
+    label_visibility="collapsed"
+)
+sl.divider()
+if vue == "🎲 Soirée Ciné":
+    tous_genres = set()
+    for g_str in df["Genre"]:
+        for g in g_str.split(";"):
+            g_clean = g.strip().capitalize()
+            if g_clean:
+                tous_genres.add(g_clean)
+    liste_genres = ["Tous les genres"] + sorted(list(tous_genres))
+
+    with sl.container(border=True):
+        col_g, col_info = sl.columns([2, 3])
+        with col_g:
+            genre_filtre = sl.selectbox("🎭 Filtrer par genre (optionnel)", liste_genres)
+        with col_info:
+            sl.write("")
+            sl.write("")
+            sl.caption("💡 Choisissez qui regarde ce soir pour lancer la roulette :")
+
+        df_dispo = df.copy()
+        if genre_filtre != "Tous les genres":
+            df_dispo = df_dispo[df_dispo["Genre"].str.contains(genre_filtre, case=False, na=False)]
+
+        if not sl.session_state.film_en_attente:
+            c1, c2, c3 = sl.columns(3)
+            with c1:
+                if sl.button("👦 Killian (seul)", use_container_width=True):
+                    candidats = df_dispo[df_dispo["Killian"] == "O"]["films"].tolist()
+                    if not candidats:
+                        sl.warning("Aucun film non vu pour Killian dans ce genre !")
+                    else:
+                        sl.session_state.film_choisi = rd.choice(candidats)
+                        sl.session_state.utilisateur = "Killian"
+                        sl.session_state.film_en_attente = True
+                        sl.rerun()
+
+            with c2:
+                if sl.button("❤️ Nous deux", type="primary", use_container_width=True):
+                    candidats = df_dispo[(df_dispo["Killian"] == "O") & (df_dispo["Angela"] == "O")]["films"].tolist()
+                    if not candidats:
+                        sl.warning("Vous avez tout regardé ensemble dans ce genre !")
+                    else:
+                        sl.session_state.film_choisi = rd.choice(candidats)
+                        sl.session_state.utilisateur = "Nous deux"
+                        sl.session_state.film_en_attente = True
+                        sl.rerun()
+
+            with c3:
+                if sl.button("👧 Angela (seule)", use_container_width=True):
+                    candidats = df_dispo[df_dispo["Angela"] == "O"]["films"].tolist()
+                    if not candidats:
+                        sl.warning("Aucun film non vu pour Angela dans ce genre !")
+                    else:
+                        sl.session_state.film_choisi = rd.choice(candidats)
+                        sl.session_state.utilisateur = "Angela"
+                        sl.session_state.film_en_attente = True
+                        sl.rerun()
+
+        if sl.session_state.film_en_attente:
+            film_actuel = sl.session_state.film_choisi
+            infos_film = df[df["films"] == film_actuel].iloc[0]
+            genre_affiche = infos_film["Genre"] if infos_film["Genre"].strip() else "Genre non renseigné"
+
+            st_html = f"""
+            <div style="text-align:center; padding: 20px; background: rgba(255, 75, 75, 0.15); border-radius: 14px; border: 1px solid #FF4B4B; margin: 15px 0;">
+                <p style="margin:0; font-size: 15px; opacity: 0.85;">Sélection pour <b>{sl.session_state.utilisateur}</b></p>
+                <h1 style="margin: 8px 0; font-size: 36px;">🍿 {film_actuel}</h1>
+                <p style="margin:0; font-size: 16px;">🎭 <i>{genre_affiche}</i></p>
+            </div>
+            """
+            sl.markdown(st_html, unsafe_allow_html=True)
+
+            b1, b2, b3 = sl.columns([2, 2, 1])
+            with b1:
+                if sl.button("🔄 Autre tirage", use_container_width=True):
+                    if sl.session_state.utilisateur == "Killian":
+                        candidats = df_dispo[df_dispo["Killian"] == "O"]["films"].tolist()
+                    elif sl.session_state.utilisateur == "Angela":
+                        candidats = df_dispo[df_dispo["Angela"] == "O"]["films"].tolist()
+                    else:
+                        candidats = df_dispo[(df_dispo["Killian"] == "O") & (df_dispo["Angela"] == "O")]["films"].tolist()
+
+                    autres = [f for f in candidats if f != film_actuel]
+                    sl.session_state.film_choisi = rd.choice(autres if autres else candidats)
+                    sl.rerun()
+
+            with b2:
+                if sl.button("✅ On le regarde ! (Marquer vu)", type="primary", use_container_width=True):
+                    u = sl.session_state.utilisateur
+                    if u == "Killian":
+                        df.loc[df["films"] == film_actuel, "Killian"] = "X"
+                    elif u == "Angela":
+                        df.loc[df["films"] == film_actuel, "Angela"] = "X"
+                    elif u == "Nous deux":
+                        df.loc[df["films"] == film_actuel, "Killian"] = "X"
+                        df.loc[df["films"] == film_actuel, "Angela"] = "X"
+
+                    sauvegarder_films(df)
+                    sl.session_state.film_en_attente = False
+                    sl.session_state.film_choisi = ""
+                    sl.session_state.utilisateur = ""
+                    sl.rerun()
+
+            with b3:
+                if sl.button("❌ Annuler", use_container_width=True):
+                    sl.session_state.film_en_attente = False
+                    sl.session_state.film_choisi = ""
+                    sl.session_state.utilisateur = ""
+                    sl.rerun()
+
+    sl.write("")
+    m1, m2, m3, m4 = sl.columns(4)
+    m1.metric("❤️ À voir ensemble", len(df[(df["Killian"] == "O") & (df["Angela"] == "O")]))
+    m2.metric("👦 Reste à Killian", len(df[df["Killian"] == "O"]))
+    m3.metric("👧 Reste à Angela", len(df[df["Angela"] == "O"]))
+    m4.metric("🎬 Total catalogue", len(df))
+
+elif vue == "📋 Catalogue & Genres":
+    col_s, col_f = sl.columns([3, 1.5])
+    with col_s:
+        recherche = sl.text_input("🔍 Rechercher un film ou un genre", placeholder="Ex: Thriller, Nolan, Fight Club...")
+    with col_f:
+        filtre_cat = sl.selectbox("Filtrer", ["Tous", "À voir ensemble", "Déjà vus à deux", "Genre manquant"])
+
+    df_cat = df.copy()
+    if recherche:
+        masque = (
+            df_cat["films"].str.contains(recherche, case=False, na=False) |
+            df_cat["Genre"].str.contains(recherche, case=False, na=False)
+        )
+        df_cat = df_cat[masque]
+
+    if filtre_cat == "À voir ensemble":
+        df_cat = df_cat[(df_cat["Killian"] == "O") & (df_cat["Angela"] == "O")]
+    elif filtre_cat == "Déjà vus à deux":
+        df_cat = df_cat[(df_cat["Killian"] == "X") & (df_cat["Angela"] == "X")]
+    elif filtre_cat == "Genre manquant":
+        df_cat = df_cat[df_cat["Genre"].str.strip() == ""]
+
+    sl.caption(f"**{len(df_cat)} film(s) affiché(s)** — Cochez directement les cases ou complétez les genres :")
+
+    for idx, row in df_cat.iterrows():
+        with sl.container(border=True):
+            c1, c2, c3, c4 = sl.columns([3, 3, 1.2, 1.2])
+            with c1:
+                sl.markdown(f"#### {row['films']}")
+            with c2:
+                nouveau_genre = sl.text_input("Genre", value=row["Genre"], key=f"g_{idx}", label_visibility="collapsed", placeholder="Ajouter genre (ex: Action ; SF)")
+            with c3:
+                k_vu = sl.checkbox("👦 Killian vu", value=(row["Killian"] == "X"), key=f"k_{idx}")
+            with c4:
+                a_vu = sl.checkbox("👧 Angela vu", value=(row["Angela"] == "X"), key=f"a_{idx}")
+
+            nouv_k = "X" if k_vu else "O"
+            nouv_a = "X" if a_vu else "O"
+
+            if nouv_k != row["Killian"] or nouv_a != row["Angela"] or nouveau_genre != row["Genre"]:
+                df.at[idx, "Killian"] = nouv_k
+                df.at[idx, "Angela"] = nouv_a
+                df.at[idx, "Genre"] = nouveau_genre
+                sauvegarder_films(df)
                 sl.rerun()
+elif vue == "➕ Ajouter un film":
+    with sl.container(border=True):
+        sl.subheader("➕ Ajouter un film à la liste")
+        with sl.form("form_ajout_film", clear_on_submit=True):
+            nom_film = sl.text_input("Nom du film *")
+            genres_choisis = sl.multiselect(
+                "Genres",
+                ["Action", "Aventure", "Comédie", "Crime", "Drame", "Enfant", "Fantasy", "Film à énigme", "Guerre", "Horreur", "Musical", "Noir", "Policier", "Romance", "SF", "Thriller", "Western"]
+            )
+            c1, c2 = sl.columns(2)
+            with c1:
+                killian_deja_vu = sl.checkbox("👦 Killian l'a déjà vu")
+            with c2:
+                angela_deja_vu = sl.checkbox("👧 Angela l'a déjà vu")
 
-    with col2:
-        if sl.button('Nous deux', use_container_width=True):
-            mask = (killian == 'O') & (angela == 'O')
-            film_filtre = films[mask]
-            if len(film_filtre) == 0:
-                sl.write(reponse4)
-            else:
-                sl.session_state.film_choisi = rd.choice(film_filtre.tolist())
-                sl.session_state.utilisateur = 'Nous deux'
-                sl.session_state.film_en_attente = True
-                sl.rerun()
+            if sl.form_submit_button("Ajouter le film", type="primary"):
+                if nom_film.strip():
+                    genre_str = " ; ".join(genres_choisis)
+                    nouvelle_ligne = pd.DataFrame([{
+                        "films": nom_film.strip(),
+                        "Angela": "X" if angela_deja_vu else "O",
+                        "Killian": "X" if killian_deja_vu else "O",
+                        "Genre": genre_str
+                    }])
+                    df_maj = pd.concat([df, nouvelle_ligne], ignore_index=True)
+                    sauvegarder_films(df_maj)
+                    sl.success(f"« {nom_film} » a été ajouté à la liste !")
+                else:
+                    sl.error("Veuillez entrer le nom du film.")
 
-    with col3:
-        if sl.button('Angela', use_container_width=True):
-            mask = angela == 'O'
-            film_filtre = films[mask]
-            if len(film_filtre) == 0:
-                sl.write(reponse4)
-            else:
-                sl.session_state.film_choisi = rd.choice(film_filtre.tolist())
-                sl.session_state.utilisateur = 'Angela'
-                sl.session_state.film_en_attente = True
-                sl.rerun()
+elif vue == "📊 Statistiques":
+    killian_vu = len(df[df["Killian"] == "X"])
+    angela_vu = len(df[df["Angela"] == "X"])
+    vus_ensemble = len(df[(df["Killian"] == "X") & (df["Angela"] == "X")])
 
-if sl.session_state.film_en_attente == True:
-    if len(films) < 20:
-        sl.warning(reponse3)
-    sl.success(reponse2 + sl.session_state.film_choisi)
+    c1, c2, c3 = sl.columns(3)
+    c1.metric("👦 Films vus par Killian", killian_vu)
+    c2.metric("👧 Films vus par Angela", angela_vu)
+    c3.metric("❤️ Vus par tous les deux", vus_ensemble)
 
-    col1, col2 = sl.columns(2)
-    with col1:
-        if sl.button('🔄 Refaire', use_container_width=True):
-            if sl.session_state.utilisateur == 'Killian':
-                mask = killian == 'O'
-            elif sl.session_state.utilisateur == 'Angela':
-                mask = angela == 'O'
-            elif sl.session_state.utilisateur == 'Nous deux':
-                mask = (killian == 'O') & (angela == 'O')
-            film_filtre = films[mask]
-            if len(film_filtre) == 0:
-                sl.write(reponse4)
-            else:
-                sl.session_state.film_choisi = rd.choice(film_filtre.tolist())
-                sl.rerun()
+    sl.divider()
 
-    with col2:
-        if sl.button('✅ Valider', use_container_width=True):
-            film_choisi = sl.session_state.film_choisi
-            utilisateur = sl.session_state.utilisateur
-            if utilisateur == 'Killian':
-                film.loc[film['films'] == film_choisi, 'Killian'] = 'X'
-            elif utilisateur == 'Angela':
-                film.loc[film['films'] == film_choisi, 'Angela'] = 'X'
-            elif utilisateur == 'Nous deux':
-                film.loc[film['films'] == film_choisi, 'Killian'] = 'X'
-                film.loc[film['films'] == film_choisi, 'Angela'] = 'X'
-            index_film = film[film['films'] == film_choisi].index[0]
-            val_killian = film.loc[index_film, 'Killian']
-            val_angela = film.loc[index_film, 'Angela']
-            if val_angela == 'X' and val_killian == 'X':
-                film = film[film['films'] != film_choisi]
-            feuille.clear()
-            set_with_dataframe(feuille, film)
-            sl.session_state.film_en_attente = False
-            sl.session_state.film_choisi = ''
-            sl.session_state.utilisateur = ''
-            sl.rerun()
+    g1, g2 = sl.columns(2)
+    with g1:
+        graph = pd.DataFrame({
+            "Personne": ["Killian", "Angela"],
+            "Films vus": [killian_vu, angela_vu]
+        })
+        fig = px.bar(
+            graph, x="Personne", y="Films vus", title="Comparatif des films vus",
+            color="Personne", color_discrete_sequence=["#38BDF8", "#F472B6"]
+        )
+        fig.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color="white")
+        sl.plotly_chart(fig, use_container_width=True)
 
-killian_vu = len(film[film['Killian'] == 'X'])
-angela_vu = len(film[film['Angela'] == 'X'])
+    with g2:
+        compteur_genres = {}
+        for g_str in df["Genre"]:
+            for g in g_str.split(";"):
+                g_clean = g.strip().capitalize()
+                if g_clean:
+                    compteur_genres[g_clean] = compteur_genres.get(g_clean, 0) + 1
+        if compteur_genres:
+            df_g = pd.DataFrame(list(compteur_genres.items()), columns=["Genre", "Nombre"]).sort_values(by="Nombre", ascending=False).head(8)
+            fig2 = px.bar(df_g, x="Genre", y="Nombre", title="Top genres de votre liste", color_discrete_sequence=["#FF4B4B"])
+            fig2.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color="white")
+            sl.plotly_chart(fig2, use_container_width=True)
 
-rang1,rang2,rang3,rang4 = sl.columns(4)
-with rang1:
-    sl.metric(label='Angela il te reste :' , value = len(film[film['Angela'] == 'O']))
-with rang2:
-    sl.metric(label='il reste au total :' , value = len(films))
-with rang3:
-    sl.metric(label='Killian il te reste :' , value = len(film[film['Killian'] == 'O']))
-with rang4:
-    sl.link_button('liste complète','https://docs.google.com/spreadsheets/d/1DvTWK4fSNbZG0o3Cwkm7OM2OXutCu07yZcALjCphs0E/edit?gid=0#gid=0')
+    sl.link_button("📄 Ouvrir le fichier Google Sheets d'origine", "https://google.com")
 
-
-
-
-
-graph = pd.DataFrame({
-    'Personne': ['Killian', 'Angela'],
-    'Films vus': [killian_vu, angela_vu]
-})
-
-fig = px.bar(graph, x='Personne', y='Films vus', title='Films vus par personne',
-             color='Personne',
-             color_discrete_sequence=['#FFFFFF', '#FF80FF'])
-fig.update_layout(paper_bgcolor='rgba(0,0,0,0)')
-fig.update_traces(marker_line_width=1.5)
-sl.plotly_chart(fig, use_container_width=True)
