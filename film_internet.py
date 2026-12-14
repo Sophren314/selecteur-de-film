@@ -315,8 +315,8 @@ elif vue == "⚔️ Duel Ciné":
     elif film_a and not film_b:
         infos_v = df[df["films"] == film_a].iloc[0]
         genre_v = infos_v["Genre"] if infos_v["Genre"].strip() else "Genre non renseigné"
-              with sl.container(border=True):
-          afficher_fiche_cinema(film_a, infos_v["Genre"], badge_titre="🏆 GRAND VAINQUEUR DU DUEL")
+        with sl.container(border=True):
+        afficher_fiche_cinema(film_a, infos_v["Genre"], badge_titre="🏆 GRAND VAINQUEUR DU DUEL")
 
 
         if sl.button("✅ On le regarde ! (Marquer vu)", type="primary", use_container_width=True, key="win_btn"):
