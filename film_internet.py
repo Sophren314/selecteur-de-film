@@ -205,7 +205,7 @@ if vue == "🎲 Soirée Ciné":
             infos_film = df[df["films"] == film_actuel].iloc[0]
             genre_affiche = infos_film["Genre"] if infos_film["Genre"].strip() else "Genre non renseigné"
 
-                        sl.write("")
+            sl.write("")
             afficher_fiche_cinema(film_actuel, infos_film["Genre"], badge_titre=f"Sélection pour {sl.session_state.utilisateur}")
             sl.write("")
 
