@@ -8,43 +8,43 @@ sl.set_page_config(page_title="Sélecteur de Film 🎬", page_icon="🎬", layou
 
 sl.markdown("""
 <style>
-    /* Fond sobre gris anthracite sans image chargée */
+    /* Fond principal Vert Forêt profond */
     .stApp {
-        background-color: #141619;
-        color: #E2E8F0;
+        background-color: #0E1A17;
+        color: #F3EFEA;
     }
 
-    /* Cartes sobres avec bordure fine */
+    /* Cartes Bordeaux feutré avec liseré doré subtil */
     div[data-testid="stVerticalBlockBorderWrapper"] {
-        background-color: #1E2126 !important;
+        background-color: #2B141A !important;
         border-radius: 14px !important;
-        border: 1px solid rgba(255, 255, 255, 0.08) !important;
-        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25) !important;
+        border: 1px solid rgba(212, 175, 55, 0.25) !important;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35) !important;
     }
 
-    /* Boutons épurés */
+    /* Boutons arrondis avec survol doré */
     .stButton > button {
         border-radius: 12px !important;
         font-weight: 500 !important;
-        border: 1px solid rgba(255, 255, 255, 0.15) !important;
+        border: 1px solid rgba(212, 175, 55, 0.4) !important;
         transition: all 0.2s ease !important;
     }
     .stButton > button:hover {
         border-color: #D4AF37 !important;
         color: #D4AF37 !important;
+        box-shadow: 0 0 12px rgba(212, 175, 55, 0.25) !important;
     }
 
     /* Onglets de navigation du haut */
     div[role="radiogroup"] > label {
-        background-color: #1E2126 !important;
+        background-color: #2B141A !important;
         padding: 8px 18px !important;
         border-radius: 12px !important;
-        border: 1px solid rgba(255, 255, 255, 0.08) !important;
+        border: 1px solid rgba(212, 175, 55, 0.2) !important;
         margin-right: 8px !important;
     }
 </style>
 """, unsafe_allow_html=True)
-
 
 client = gs.service_account_from_dict(dict(sl.secrets["gcp_service_account"]))
 feuille = client.open("liste de film").sheet1
