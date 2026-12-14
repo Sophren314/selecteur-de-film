@@ -77,9 +77,10 @@ if "utilisateur" not in sl.session_state:
 sl.title("🎬 Sélecteur de Film — Killian & Angela")
 vue = sl.radio(
     "Navigation",
-    ["🎲 Soirée Ciné", "📋 Catalogue & Genres", "➕ Ajouter un film", "📊 Statistiques"],
+    ["🎲 Soirée Ciné", "⚔️ Duel Ciné", "📋 Catalogue & Genres", "➕ Ajouter un film", "📊 Statistiques"],
     horizontal=True,
     label_visibility="collapsed"
+)
 )
 sl.divider()
 if vue == "🎲 Soirée Ciné":
@@ -197,6 +198,133 @@ if vue == "🎲 Soirée Ciné":
     m2.metric("👦 Reste à Killian", len(df[df["Killian"] == "O"]))
     m3.metric("👧 Reste à Angela", len(df[df["Angela"] == "O"]))
     m4.metric("🎬 Total catalogue", len(df))
+# ==============================================================================
+# VUE DUEL CINÉ : ÉLIMINATION FACE-À-FACE POUR TRANCHER À DEUX
+# ==============================================================================
+elif vue == "⚔️ Duel Ciné":
+    sl.subheader("⚔️ Le Duel Ciné — Éliminez jusqu'au vainqueur")
+
+    # Extraction des genres disponibles
+    tous_genres = set()
+    for g_str in df["Genre"]:
+        for g in g_str.split(";"):
+            g_clean = g.strip().capitalize()
+            if g_clean:
+                tous_genres.add(g_clean)
+    liste_genres = ["Tous les genres"] + sorted(list(tous_genres))
+
+    with sl.container(border=True):
+        c_qui, c_genre, c_reset = sl.columns([2, 2, 1.2])
+        with c_qui:
+            qui_duel = sl.selectbox("Qui regarde ?", ["❤️ Nous deux", "👦 Killian", "👧 Angela"], key="duel_qui")
+        with c_genre:
+            genre_duel = sl.selectbox("Genre", liste_genres, key="duel_genre")
+        with c_reset:
+            sl.write("")
+            sl.write("")
+            if sl.button("🔄 Nouveau tournoi", use_container_width=True):
+                for k in ["duel_pool", "duel_a", "duel_b", "duel_config"]:
+                    if k in sl.session_state:
+                        del sl.session_state[k]
+                sl.rerun()
+
+    # Réinitialise automatiquement le tournoi si vous changez de personne ou de genre
+    config_actuelle = f"{qui_duel}_{genre_duel}"
+    if sl.session_state.get("duel_config") != config_actuelle or "duel_pool" not in sl.session_state:
+        df_d = df.copy()
+        if genre_duel != "Tous les genres":
+            df_d = df_d[df_d["Genre"].str.contains(genre_duel, case=False, na=False)]
+
+        if qui_duel == "👦 Killian":
+            pool = df_d[df_d["Killian"] == "O"]["films"].tolist()
+        elif qui_duel == "👧 Angela":
+            pool = df_d[df_d["Angela"] == "O"]["films"].tolist()
+        else:
+            pool = df_d[(df_d["Killian"] == "O") & (df_d["Angela"] == "O")]["films"].tolist()
+
+        rd.shuffle(pool)
+        sl.session_state.duel_config = config_actuelle
+        sl.session_state.duel_pool = pool
+        sl.session_state.duel_a = pool.pop() if pool else None
+        sl.session_state.duel_b = pool.pop() if pool else None
+
+    film_a = sl.session_state.duel_a
+    film_b = sl.session_state.duel_b
+    restants = len(sl.session_state.duel_pool)
+
+    # Cas 1 : Aucun film disponible
+    if not film_a and not film_b:
+        sl.warning("Aucun film disponible avec ces critères !")
+
+    # Cas 2 : Il ne reste plus qu'un seul film -> C'est le grand vainqueur !
+    elif film_a and not film_b:
+        infos_v = df[df["films"] == film_a].iloc[0]
+        genre_v = infos_v["Genre"] if infos_v["Genre"].strip() else "Genre non renseigné"
+        sl.markdown(f"""
+        <div style="text-align:center; padding: 28px; background: rgba(212, 175, 55, 0.16); border-radius: 16px; border: 2px solid #D4AF37; margin: 15px 0;">
+            <p style="margin:0; font-size: 16px; color: #D4AF37;">🏆 GRAND VAINQUEUR DU DUEL</p>
+            <h1 style="margin: 10px 0; font-size: 40px;">🍿 {film_a}</h1>
+            <p style="margin:0; font-size: 16px;">🎭 <i>{genre_v}</i></p>
+        </div>
+        """, unsafe_allow_html=True)
+
+        if sl.button("✅ On le regarde ! (Marquer vu)", type="primary", use_container_width=True, key="win_btn"):
+            if qui_duel == "👦 Killian":
+                df.loc[df["films"] == film_a, "Killian"] = "X"
+            elif qui_duel == "👧 Angela":
+                df.loc[df["films"] == film_a, "Angela"] = "X"
+            else:
+                df.loc[df["films"] == film_a, "Killian"] = "X"
+                df.loc[df["films"] == film_a, "Angela"] = "X"
+            sauvegarder_films(df)
+            for k in ["duel_pool", "duel_a", "duel_b", "duel_config"]:
+                del sl.session_state[k]
+            sl.rerun()
+
+    # Cas 3 : Duel en cours entre Film A et Film B
+    else:
+        sl.caption(f"🔥 **{restants + 2} films** encore en lice dans ce tournoi")
+        col_a, col_vs, col_b = sl.columns([5, 1, 5])
+
+        # --- CARTE FILM A ---
+        with col_a:
+            with sl.container(border=True):
+                info_a = df[df["films"] == film_a].iloc[0]
+                g_a = info_a["Genre"] if info_a["Genre"].strip() else "Genre non renseigné"
+                sl.markdown(f"<h2 style='text-align:center;'>🎬 {film_a}</h2>", unsafe_allow_html=True)
+                sl.markdown(f"<p style='text-align:center; opacity:0.85;'>🎭 {g_a}</p>", unsafe_allow_html=True)
+                sl.write("")
+                if sl.button("❌ Éliminer ce film", key="elim_a", use_container_width=True):
+                    sl.session_state.duel_a = sl.session_state.duel_pool.pop() if sl.session_state.duel_pool else None
+                    # Si A est éliminé et qu'il n'y a plus de challenger, B devient le vainqueur
+                    if not sl.session_state.duel_a:
+                        sl.session_state.duel_a = sl.session_state.duel_b
+                        sl.session_state.duel_b = None
+                    sl.rerun()
+                if sl.button("🍿 Choisir directement", key="pick_a", type="primary", use_container_width=True):
+                    sl.session_state.duel_b = None
+                    sl.session_state.duel_pool = []
+                    sl.rerun()
+
+        with col_vs:
+            sl.markdown("<h2 style='text-align:center; padding-top: 60px; color: #D4AF37;'>VS</h2>", unsafe_allow_html=True)
+
+        # --- CARTE FILM B ---
+        with col_b:
+            with sl.container(border=True):
+                info_b = df[df["films"] == film_b].iloc[0]
+                g_b = info_b["Genre"] if info_b["Genre"].strip() else "Genre non renseigné"
+                sl.markdown(f"<h2 style='text-align:center;'>🎬 {film_b}</h2>", unsafe_allow_html=True)
+                sl.markdown(f"<p style='text-align:center; opacity:0.85;'>🎭 {g_b}</p>", unsafe_allow_html=True)
+                sl.write("")
+                if sl.button("❌ Éliminer ce film", key="elim_b", use_container_width=True):
+                    sl.session_state.duel_b = sl.session_state.duel_pool.pop() if sl.session_state.duel_pool else None
+                    sl.rerun()
+                if sl.button("🍿 Choisir directement", key="pick_b", type="primary", use_container_width=True):
+                    sl.session_state.duel_a = film_b
+                    sl.session_state.duel_b = None
+                    sl.session_state.duel_pool = []
+                    sl.rerun()
 
 elif vue == "📋 Catalogue & Genres":
     col_s, col_f = sl.columns([3, 1.5])
