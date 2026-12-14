@@ -81,7 +81,7 @@ vue = sl.radio(
     horizontal=True,
     label_visibility="collapsed"
 )
-)
+
 sl.divider()
 if vue == "🎲 Soirée Ciné":
     tous_genres = set()
