@@ -8,38 +8,43 @@ sl.set_page_config(page_title="Sélecteur de Film 🎬", page_icon="🎬", layou
 
 sl.markdown("""
 <style>
+    /* Fond sobre gris anthracite sans image chargée */
     .stApp {
-        background-image: linear-gradient(rgba(10, 10, 15, 0.72), rgba(10, 10, 15, 0.82)),
-                          url("https://githubusercontent.com");
-        background-size: cover;
-        background-position: center;
-        background-attachment: fixed;
-        color: #FFFFFF;
+        background-color: #141619;
+        color: #E2E8F0;
     }
+
+    /* Cartes sobres avec bordure fine */
     div[data-testid="stVerticalBlockBorderWrapper"] {
-        background-color: rgba(22, 24, 32, 0.88) !important;
-        backdrop-filter: blur(8px);
-        border-radius: 16px !important;
-        border: 1px solid rgba(255, 255, 255, 0.12) !important;
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4) !important;
+        background-color: #1E2126 !important;
+        border-radius: 14px !important;
+        border: 1px solid rgba(255, 255, 255, 0.08) !important;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25) !important;
     }
+
+    /* Boutons épurés */
     .stButton > button {
-        border-radius: 20px !important;
-        font-weight: 600 !important;
-        transition: all 0.25s ease !important;
+        border-radius: 12px !important;
+        font-weight: 500 !important;
+        border: 1px solid rgba(255, 255, 255, 0.15) !important;
+        transition: all 0.2s ease !important;
     }
     .stButton > button:hover {
-        transform: scale(1.03);
-        box-shadow: 0px 0px 15px rgba(255, 75, 75, 0.6) !important;
+        border-color: #D4AF37 !important;
+        color: #D4AF37 !important;
     }
+
+    /* Onglets de navigation du haut */
     div[role="radiogroup"] > label {
-        background-color: rgba(255, 255, 255, 0.1) !important;
+        background-color: #1E2126 !important;
         padding: 8px 18px !important;
-        border-radius: 20px !important;
+        border-radius: 12px !important;
+        border: 1px solid rgba(255, 255, 255, 0.08) !important;
         margin-right: 8px !important;
     }
 </style>
 """, unsafe_allow_html=True)
+
 
 client = gs.service_account_from_dict(dict(sl.secrets["gcp_service_account"]))
 feuille = client.open("liste de film").sheet1
